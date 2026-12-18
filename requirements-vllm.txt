@@ -1,0 +1,6 @@
+# grasp_agent: Python 3.12, CUDA 12.8 wheels from PyPI (torch 2.8.0 pulls cu128).
+torch==2.8.0
+vllm==0.11.0
+openai==2.3.0
+modelscope==1.30.0
+qwen_vl_utils==0.0.14

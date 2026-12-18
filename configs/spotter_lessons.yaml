@@ -1,0 +1,15 @@
+# Frozen repair lessons. The judge may use these after the screener confirms an
+# error. They do not include the simulator's hidden success signal.
+lessons:
+  - id: reseat
+    when: [not_seated, completion_failed]
+    repair: retry
+    text: 当前段没完成时只重试这一段。塞入偏差每次沿工具坐标移动 2 mm。
+  - id: look_again
+    when: [perception_failed, stale_scene, observation_stale, not_done, tool_failed, precondition_failed]
+    repair: retry
+    text: 看不清或工具失败时再执行当前段，已经成功的阶段保留。
+  - id: safety_stop
+    when: [out_of_bounds, timeout, halted, ee_mismatch, bad_params, unknown_tool]
+    repair: block
+    text: 越界、超时、急停和末端不匹配直接停住，不再交给模型改判。

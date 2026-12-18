@@ -1,0 +1,169 @@
+# Fixed tile replace process. The scheduler reuses this graph and only
+# rebinds the tile index. A failed stage retries locally; finished stages stay.
+process_id: tile_replace_v1
+keywords: ["瓦片", "拆装"]
+stages:
+  - id: perceive_tile
+    skill_id: perceive_holes
+    arm: head
+    end_effector: none
+    goal: 用头部相机确认待拆瓦片和上下螺孔
+    depends_on: []
+    preconditions: []
+    constraints: {timeout_s: 15}
+    completion: {type: vision_ok, mode: holes, fact: tile_seen, verifier: vlm}
+    params: {camera: head, mode: holes}
+
+  - id: seat_upper
+    skill_id: drill_seat
+    arm: right
+    end_effector: rs00_drill
+    goal: 右臂电钻塞入上螺孔，未塞入则微调后再看
+    depends_on: [perceive_tile]
+    preconditions: ["fact:tile_seen"]
+    constraints: {timeout_s: 180, max_nudge_mm: 5}
+    completion: {type: drill_seated, hole: upper, fact: "seated:upper", verifier: vlm}
+    params: {camera: right, mode: holes, hole: upper, max_nudges: 8, step_mm: 2}
+
+  - id: unscrew_upper
+    skill_id: drill_turn
+    arm: right
+    end_effector: rs00_drill
+    goal: 上孔螺丝拧松
+    depends_on: [seat_upper]
+    preconditions: ["fact:seated:upper"]
+    constraints: {timeout_s: 20}
+    completion: {type: drill_turned, direction: reverse, fact: "loose:upper", verifier: vlm}
+    params: {hole: upper, direction: reverse, torque_nm: 5}
+
+  - id: seat_lower
+    skill_id: drill_seat
+    arm: right
+    end_effector: rs00_drill
+    goal: 右臂电钻塞入下螺孔，未塞入则微调后再看
+    depends_on: [unscrew_upper]
+    preconditions: ["fact:loose:upper"]
+    constraints: {timeout_s: 180, max_nudge_mm: 5}
+    completion: {type: drill_seated, hole: lower, fact: "seated:lower", verifier: vlm}
+    params: {camera: right, mode: holes, hole: lower, max_nudges: 8, step_mm: 2}
+
+  - id: unscrew_lower
+    skill_id: drill_turn
+    arm: right
+    end_effector: rs00_drill
+    goal: 下孔螺丝拧松
+    depends_on: [seat_lower]
+    preconditions: ["fact:seated:lower"]
+    constraints: {timeout_s: 20}
+    completion: {type: drill_turned, direction: reverse, fact: "loose:lower", verifier: vlm}
+    params: {hole: lower, direction: reverse, torque_nm: 5}
+
+  - id: catch_loose
+    skill_id: catch_with_tray
+    arm: left
+    end_effector: rgd_gripper
+    goal: 左臂夹爪带托盘接住拆下的螺丝和旧瓦片
+    depends_on: [unscrew_lower]
+    preconditions: ["fact:loose:lower"]
+    constraints: {timeout_s: 30}
+    completion: {type: caught, fact: loose_caught, verifier: vlm}
+    params: {camera: left, mode: workbench}
+
+  - id: pick_new_tile
+    skill_id: pick_place
+    arm: left
+    end_effector: rgd_gripper
+    goal: 左臂抓取新瓦片
+    depends_on: [catch_loose]
+    preconditions: ["fact:loose_caught"]
+    constraints: {timeout_s: 30}
+    completion: {type: manipulated, action: pick, fact: new_tile_held, verifier: vlm}
+    params: {camera: left, mode: tiles, action: pick, object: new_tile}
+
+  - id: place_new_tile
+    skill_id: pick_place
+    arm: left
+    end_effector: rgd_gripper
+    goal: 把新瓦片放到被拆下瓦片的位置
+    depends_on: [pick_new_tile]
+    preconditions: ["fact:new_tile_held"]
+    constraints: {timeout_s: 30}
+    completion: {type: manipulated, action: place, fact: new_tile_placed, verifier: vlm}
+    params: {camera: left, mode: tiles, action: place, object: new_tile}
+
+  - id: prethread_upper
+    skill_id: prethread
+    arm: left
+    end_effector: rgd_gripper
+    goal: 左臂抓取新螺丝，对准上孔并预拧两圈
+    depends_on: [place_new_tile]
+    preconditions: ["fact:new_tile_placed"]
+    constraints: {timeout_s: 30}
+    completion: {type: prethreaded, turns: 2, hole: upper, fact: "prethread:upper", verifier: vlm}
+    params: {camera: left, mode: screws, hole: upper, turns: 2}
+
+  - id: prethread_lower
+    skill_id: prethread
+    arm: left
+    end_effector: rgd_gripper
+    goal: 左臂抓取新螺丝，对准下孔并预拧两圈
+    depends_on: [prethread_upper]
+    preconditions: ["fact:prethread:upper"]
+    constraints: {timeout_s: 30}
+    completion: {type: prethreaded, turns: 2, hole: lower, fact: "prethread:lower", verifier: vlm}
+    params: {camera: left, mode: screws, hole: lower, turns: 2}
+
+  - id: seat_tighten_upper
+    skill_id: drill_seat
+    arm: right
+    end_effector: rs00_drill
+    goal: 右臂电钻塞入已预拧的上螺丝
+    depends_on: [prethread_lower]
+    preconditions: ["fact:prethread:lower"]
+    constraints: {timeout_s: 180, max_nudge_mm: 5}
+    completion: {type: drill_seated, hole: upper, fact: "tighten_seated:upper", verifier: vlm}
+    params: {camera: right, mode: holes, hole: upper, max_nudges: 8, step_mm: 2, fact: "tighten_seated:upper"}
+
+  - id: tighten_upper
+    skill_id: drill_turn
+    arm: right
+    end_effector: rs00_drill
+    goal: 右臂电钻拧紧上螺丝
+    depends_on: [seat_tighten_upper]
+    preconditions: ["fact:tighten_seated:upper"]
+    constraints: {timeout_s: 20}
+    completion: {type: drill_turned, direction: forward, fact: "tight:upper", verifier: vlm}
+    params: {hole: upper, direction: forward, torque_nm: 5}
+
+  - id: seat_tighten_lower
+    skill_id: drill_seat
+    arm: right
+    end_effector: rs00_drill
+    goal: 右臂电钻塞入已预拧的下螺丝
+    depends_on: [tighten_upper]
+    preconditions: ["fact:tight:upper"]
+    constraints: {timeout_s: 180, max_nudge_mm: 5}
+    completion: {type: drill_seated, hole: lower, fact: "tighten_seated:lower", verifier: vlm}
+    params: {camera: right, mode: holes, hole: lower, max_nudges: 8, step_mm: 2, fact: "tighten_seated:lower"}
+
+  - id: tighten_lower
+    skill_id: drill_turn
+    arm: right
+    end_effector: rs00_drill
+    goal: 右臂电钻拧紧下螺丝
+    depends_on: [seat_tighten_lower]
+    preconditions: ["fact:tighten_seated:lower"]
+    constraints: {timeout_s: 20}
+    completion: {type: drill_turned, direction: forward, fact: "tight:lower", verifier: vlm}
+    params: {hole: lower, direction: forward, torque_nm: 5}
+
+  - id: home_both
+    skill_id: home_arms
+    arm: both
+    end_effector: none
+    goal: 双臂归位
+    depends_on: [tighten_lower]
+    preconditions: ["fact:tight:lower"]
+    constraints: {timeout_s: 30}
+    completion: {type: homed, fact: homed, verifier: vlm}
+    params: {arms: [left, right]}

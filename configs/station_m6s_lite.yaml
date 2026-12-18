@@ -1,0 +1,77 @@
+# Switch the arm or the end effector by editing this file.
+# execute moves the arm. Each seating correction is one 2 mm tool-frame
+# line planned by the official SDK. The SSH password is read from
+# M6S_SSH_PASSWORD and is never stored here.
+station_id: m6s_lite_k01
+adapter: marvin_remote
+allow_motion: true
+robot:
+  kind: marvin_m6s_lite
+  host: 192.168.31.69
+  user: ubuntu
+  controller_ip: 192.168.1.190
+  repo: /home/ubuntu/marvin
+  teleop_repo: /home/ubuntu/marvin/XRoboToolkit/XRoboToolkit-Teleop-Sample-Python
+  vision_repo: /home/ubuntu/ganzhi/kexuedao_deploy_20261111
+  sdk_root: /home/ubuntu/marvin/TJ/TJ_FX_ROBOT_CONTRL_SDK-master
+  kine_config: CommonConfig/M6S-Lite-CCS-615-AB-NN.MvKDCfg
+  nudge_script: /home/ubuntu/kxd_ops/kxd_nudge.py
+  tile_stage_broker: /home/ubuntu/kxd_ops/tile_staged_v2/tile_stage_runner.py
+  tile_station_probe: /home/ubuntu/kxd_ops/tile_staged_v2/tile_station_check.py
+  install_right_broker: /home/ubuntu/kxd_ops/install_right_v1/tile_stage_runner.py
+  install_right_driver: /home/ubuntu/kxd_ops/install_right_v1/install_right_driver.py
+  install_right_point21_driver: /home/ubuntu/kxd_ops/install_right_v1/install_right_point21.py
+arms:
+  left:
+    end_effector: rgd_gripper
+    serial: /dev/serial/by-id/usb-FTDI_FT232R_USB_UART_BG02Q6HZ-if00-port0
+  right:
+    end_effector: rs00_drill
+    can: can1
+    node_id: 127
+end_effectors:
+  rgd_gripper:
+    open_position: 1000
+    close_position: 0
+    rotate: true
+  rs00_drill:
+    default_torque_nm: 5
+    max_torque_nm: 14
+safety:
+  max_nudge_mm: 5
+  max_joint_delta_deg: 20
+  max_torque_nm: 14
+  max_rotate_deg: 720
+  max_speed_deg_s: 20
+  command_timeout_s: 30
+perception:
+  topics:
+    right: /kexuedao/right_arm/image_perception/trigger
+    left: /kexuedao/left_arm/image_perception/trigger
+    head: /kexuedao/head/image_perception/trigger
+  result_topics:
+    right: /kexuedao/right_arm/image_perception/result
+    left: /kexuedao/left_arm/image_perception/result
+    head: /kexuedao/head/image_perception/result
+  seat_images:
+    upper: /tmp/grasp_drill_seat_上.jpg
+    lower: /tmp/grasp_drill_seat_下.jpg
+brain:
+  backend: openai
+  base_url: http://192.168.31.123:8000/v1
+  model: Qwen3.8-Flash-Next
+  max_tokens: 128
+  timeout_s: 60
+  enable_thinking: false
+vlm:
+  backend: vllm
+  base_url: http://127.0.0.1:8085/v1
+  api_key: local-vllm
+  model_path: /home/ubuntu/kxd/EmbodiedSkills/models/Qwen3-VL-4B-Instruct
+  served_name: Qwen3-VL-4B-Instruct
+  timeout_s: 180
+  max_tokens: 256
+whitelist_programs:
+  - grasp_drill
+  - read_feedback
+  - vision_trigger

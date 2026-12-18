@@ -1,0 +1,25 @@
+# Local runtimes, dependencies and reports
+/.mujoco-deps/
+/.venv/
+/.venv-*/
+/venv/
+/outputs/
+/.pytest_cache/
+/.mypy_cache/
+/.ruff_cache/
+__pycache__/
+*.py[cod]
+*.egg-info/
+/build/
+/dist/
+.coverage
+*.log
+
+# Local configuration and credentials
+.env
+.env.*
+!.env.example
+*.local.yaml
+*.local.yml
+*.pem
+*.key
